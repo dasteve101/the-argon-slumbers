@@ -2,7 +2,7 @@
 
 A spooky-fun, Doom-style first-person stealth game for the browser. You're babysitting in the house where the Argon sleeps. Complete each mission without waking her.
 
-**Play:** https://dasteve101.github.io/return-of-the-argon/
+**Play:** https://dasteve101.github.io/the-argon-slumbers/
 
 ## Controls
 
