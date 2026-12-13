@@ -1,7 +1,95 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Return of the Argon</title>
-<style>body{background:#000;color:#b00;font-family:monospace;display:grid;place-items:center;height:100vh;margin:0;font-size:2em}</style>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Return of the Argon</title>
+<link rel="stylesheet" href="style.css">
 </head>
-<body>RETURN OF THE ARGON<br><small style="color:#666;font-size:.4em">coming soon... shhh, she's sleeping</small></body>
+<body>
+<div id="wrap">
+  <canvas id="view"></canvas>
+  <canvas id="hud"></canvas>
+
+  <div id="s-title" class="screen on">
+    <h1>RETURN<small>of the</small>ARGON</h1>
+    <p class="tag">Whatever you do... don't wake the Argon.</p>
+    <button data-go="select">Play</button>
+    <p class="hint">Mouse + keyboard &middot; Best with headphones</p>
+  </div>
+
+  <div id="s-select" class="screen">
+    <h2>Who's babysitting tonight?</h2>
+    <div id="cards"></div>
+    <div class="row">
+      <button class="small" data-g="f">Woman</button>
+      <button class="small" data-g="m">Man</button>
+    </div>
+    <p id="you-are" class="hint"></p>
+    <div class="row">
+      <button class="small ghost" data-go="title">Back</button>
+      <button data-go="levels">Continue</button>
+    </div>
+  </div>
+
+  <div id="s-levels" class="screen">
+    <h2>Choose a level</h2>
+    <div id="levels"></div>
+    <button class="small ghost" data-go="select">Change babysitter</button>
+  </div>
+
+  <div id="s-brief" class="screen">
+    <h2 id="brief-title"></h2>
+    <div id="brief-text" class="brief"></div>
+    <p id="brief-who" class="hint"></p>
+    <div class="controls">
+      <span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Shift</b> run (LOUD)</span>
+      <span><b>E</b> use / talk</span><span><b>F</b> torch</span><span><b>M</b> map</span><span><b>Esc</b> pause</span>
+      <span id="brief-dim"><b>Scroll</b> dim torch</span>
+    </div>
+    <div class="row">
+      <button class="small ghost" data-go="levels">Back</button>
+      <button id="btn-start">Start</button>
+    </div>
+  </div>
+
+  <div id="s-pause" class="screen">
+    <h2>Paused</h2>
+    <p class="hint">Shhh... she's still sleeping.</p>
+    <div class="row">
+      <button class="small ghost" id="btn-quit">Quit to levels</button>
+      <button id="btn-resume">Resume</button>
+    </div>
+  </div>
+
+  <div id="s-lost" class="screen lost">
+    <h1 class="awoken">YOU HAVE AWOKEN<br>THE ARGON</h1>
+    <p id="lost-reason" class="tag"></p>
+    <div class="row">
+      <button class="small ghost" id="btn-lost-menu">Levels</button>
+      <button id="btn-retry">Try again</button>
+    </div>
+  </div>
+
+  <div id="s-won" class="screen">
+    <h2>Mission complete!</h2>
+    <p id="won-text" class="brief"></p>
+    <div class="row">
+      <button class="small ghost" id="btn-won-menu">Levels</button>
+      <button id="btn-next">Next level</button>
+    </div>
+  </div>
+
+  <div id="s-final" class="screen">
+    <h1>YOU SURVIVED<small>the</small>ARGON</h1>
+    <p class="brief">Every child is asleep. The house is quiet. The Argon snores on, never knowing you were there.<br><br>...for now.<br><br><b>The Argon will return.</b></p>
+    <button id="btn-final-menu">Back to levels</button>
+  </div>
+</div>
+<script>window.onerror=(m,s,l)=>{document.body.insertAdjacentHTML('beforeend','<pre style="position:fixed;top:0;left:0;color:#f55;background:#000;z-index:99;white-space:pre-wrap">'+m+' '+s+':'+l+'</pre>')};</script>
+<script src="js/data.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
 </html>
