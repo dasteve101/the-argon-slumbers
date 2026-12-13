@@ -56,7 +56,7 @@ function loadLevel(n) {
   const def = LEVELS[n], rows = def.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
   R = {
     def, n, w, h, map: new Array(w * h), open: new Uint8Array(w * h), zone: new Uint8Array(w * h), argonRoom: new Uint8Array(w * h),
-    floorT: new Array(w * h), ents: [], bed: { x: 1, y: 1 }, noise: 0, light: 0, inv: [], t: 0,
+    floorT: new Array(w * h), ents: [], bed: { x: 1, y: 1 }, noise: 0, light: 0, inv: [], t: 0, talkCD: 0,
     toasts: [], subs: [], trail: [], followers: [], flags: {}, winT: -1, wakeT: 0, argon: null, flick: 1,
     lightOffT: 0, breathT: 2, hbT: 0, mumbleCD: 6, reason: '', distF: null, distT: 0, scutT: 0,
   };
@@ -101,7 +101,7 @@ function spawnKid(id, x, y) {
   const d = KIDS[id];
   const k = ent({
     kind: 'kid', id, def: d, x, y, tex: d.crib ? TX.spr.crib : TX.kids[id], h: d.crib ? 0.7 : d.h,
-    solid: true, r: d.crib ? 0.45 : 0.25, fuss: 0, fussRate: 0, chatT: 3 + Math.random() * 5, talkCD: 0, cryT: 0, crying: false, bubble: null, pending: null,
+    solid: true, r: d.crib ? 0.45 : 0.25, fuss: 0, fussRate: 0, chatT: 3 + Math.random() * 5, cryT: 0, crying: false, bubble: null, pending: null,
   });
   return k;
 }
@@ -223,7 +223,7 @@ function promptFor(t) {
     const p = R.def.kidPrompt && R.def.kidPrompt(R, e);
     if (p) return p;
     if (has('snack') && e.id !== 7) return `[E] Give ${e.def.name} a snack`;
-    return `[E] Talk to ${e.def.name}`;
+    return `[E] Talk to ${e.def.name}${talkWait()}`;
   }
   return null;
 }
@@ -257,10 +257,13 @@ function interact() {
     talk(e);
   }
 }
+const TALK_CD = 15; // seconds between soothing chats (shared by all kids)
+const talkWait = () => (R.talkCD > 0 ? ` (ready in ${Math.ceil(R.talkCD)}s)` : '');
 function talk(k) {
-  if (k.talkCD > 0) return;
-  k.talkCD = 2.5;
-  k.fuss = Math.max(0, k.fuss - 15 * cls().calm);
+  if (R.talkCD > 0) { toast(`You've run out of soothing words. Try again in ${Math.ceil(R.talkCD)}s.`, 1.5); return; }
+  R.talkCD = TALK_CD;
+  k.fuss = Math.max(0, k.fuss - 30 * cls().calm);
+  if (k.fuss < 88) k.crying = false;
   playerSay(pick(SOOTHE));
   k.pending = { text: pick(k.def.talk), t: 0.8 };
 }
@@ -316,9 +319,9 @@ function update(dt) {
   }
 
   // kids
+  R.talkCD -= dt;
   for (const k of R.ents) {
     if (k.kind !== 'kid') continue;
-    k.talkCD -= dt;
     if (k.bubble && (k.bubble.t -= dt) <= 0) k.bubble = null;
     if (k.pending && (k.pending.t -= dt) <= 0) { say(k, k.pending.text, 2.5); k.pending = null; }
     if (k.follow) follow(k, R.followers.indexOf(k), dt);

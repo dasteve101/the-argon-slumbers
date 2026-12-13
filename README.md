@@ -11,7 +11,7 @@ A spooky-fun, Doom-style first-person stealth game for the browser. You're babys
 | WASD / arrows | Move / turn |
 | Mouse | Look (click the game to capture the mouse) |
 | Shift | Run (loud!) |
-| E | Use / pick up / talk / give |
+| E | Use / pick up / talk (once every 15s) / give |
 | F | Torch on/off |
 | Scroll (Grandparent) | Dim the torch |
 | M | Map |

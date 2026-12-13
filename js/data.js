@@ -310,7 +310,7 @@ const LEVELS = [
     },
     kidPrompt(R, k) {
       if (k.wants && has(k.wants)) return `[E] Give ${k.def.name} the ${ITEMS[k.wants].name.toLowerCase()}`;
-      if (k.wants) return `[E] Talk to ${k.def.name} (wants: ${ITEMS[k.wants].name.toLowerCase()})`;
+      if (k.wants) return `[E] Talk to ${k.def.name} (wants: ${ITEMS[k.wants].name.toLowerCase()})${talkWait()}`;
     },
     interactKid(R, k) {
       if (k.wants && has(k.wants)) {
