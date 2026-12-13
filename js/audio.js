@@ -4,7 +4,7 @@
 // Every effect takes an optional gain g (0..1) and stereo pan p (-1..1).
 // ---------------------------------------------------------------------------
 const Aud = (() => {
-  let ac = null, master, nb, drone = null;
+  let ac = null, master, sfx, nb, drone = null, music = null;
   const ok = () => !!ac;
   const now = () => ac.currentTime;
 
@@ -14,6 +14,7 @@ const Aud = (() => {
       master = ac.createGain(); master.gain.value = 0.9;
       const comp = ac.createDynamicsCompressor();
       master.connect(comp); comp.connect(ac.destination);
+      sfx = ac.createGain(); sfx.gain.value = 1.7; sfx.connect(master); // effects sit above the music
       nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const d = nb.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -22,8 +23,8 @@ const Aud = (() => {
   }
   function bus(g = 1, p = 0) {
     const gn = ac.createGain(); gn.gain.value = g;
-    if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, p)); gn.connect(pn); pn.connect(master); }
-    else gn.connect(master);
+    if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, p)); gn.connect(pn); pn.connect(sfx); }
+    else gn.connect(sfx);
     return gn;
   }
   function env(g, t, a, peak, d) {
@@ -57,8 +58,8 @@ const Aud = (() => {
       const o = ac.createOscillator(); o.type = 'sawtooth';
       const c = new Float32Array(32); for (let i = 0; i < 32; i++) c[i] = 80 + Math.sin(i * 1.3) * 25 + Math.random() * 35;
       o.frequency.setValueCurveAtTime(c, t, d);
-      const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 6;
-      const gg = ac.createGain(); env(gg, t, 0.05, 0.6, d);
+      const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 3;
+      const gg = ac.createGain(); env(gg, t, 0.05, 1.2, d);
       o.connect(f); f.connect(gg); gg.connect(b); o.start(t); o.stop(t + d + 0.1);
     },
     pickup() { if (!ok()) return; const t = now(), b = bus(0.5); osc(b, t, 0.07, 'square', 660, 990, 0.12); osc(b, t + 0.08, 0.1, 'square', 990, 1320, 0.12); },
@@ -125,11 +126,48 @@ const Aud = (() => {
     win() { if (!ok()) return; const t = now(), b = bus(0.5); [523, 659, 784, 1047].forEach((f, i) => osc(b, t + i * 0.13, 0.25, 'triangle', f, null, 0.3)); },
     droneOn() {
       if (!ok() || drone) return;
-      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, now()); g.gain.exponentialRampToValueAtTime(0.05, now() + 2); g.connect(master);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, now()); g.gain.exponentialRampToValueAtTime(0.035, now() + 2); g.connect(master);
       const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; f.connect(g);
       const os = [55, 82.4, 110.5].map((fr, i) => { const o = ac.createOscillator(); o.type = i === 2 ? 'triangle' : 'sine'; o.frequency.value = fr; o.connect(f); o.start(); return o; });
       const l = ac.createOscillator(); l.frequency.value = 0.1; const lg = ac.createGain(); lg.gain.value = 80; l.connect(lg); lg.connect(f.frequency); l.start();
       drone = { g, os: [...os, l] };
+    },
+    // Background music: a soft music-box lullaby. setTension(0..1) speeds it up
+    // as the noise or light meter rises.
+    musicOn() {
+      if (!ok() || music) return;
+      const g = ac.createGain(); g.gain.setValueAtTime(0.0001, now()); g.gain.exponentialRampToValueAtTime(0.13, now() + 1.5);
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.connect(g); g.connect(master);
+      const m = music = { g, lp, step: 0, next: now() + 0.1, tension: 0 };
+      // A minor, F, D minor, E: eight quavers per chord, an arpeggio on top and a soft bass note per bar.
+      const chords = [[57, 60, 64, 69], [53, 57, 60, 65], [50, 53, 57, 62], [52, 56, 59, 64]];
+      const arp = [0, 1, 2, 1, 3, 2, 1, 2];
+      const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+      const note = (t, n, vol, dur) => {
+        const f = hz(n);
+        osc(lp, t, dur, 'sine', f, null, vol, 0.005);
+        osc(lp, t, dur * 0.4, 'triangle', f * 2, null, vol * 0.25, 0.003); // music-box shimmer
+      };
+      m.timer = setInterval(() => {
+        if (music !== m) return;
+        const bpm = 60 + 110 * Math.pow(m.tension, 1.4);
+        const q = 30 / bpm; // a quaver
+        while (m.next < now() + 0.15) {
+          const bar = Math.floor(m.step / 8) % 4, i = m.step % 8, ch = chords[bar];
+          const decay = Math.max(0.35, q * 3);
+          note(m.next, ch[arp[i]] + 12, i === 0 ? 0.32 : 0.22, decay);
+          if (i === 0) osc(lp, m.next, q * 7, 'sine', hz(ch[0] - 12), null, 0.35, 0.04);
+          if (m.tension > 0.55 && i % 2 === 0) nz(lp, m.next, 0.04, 'highpass', 5000, 1, 0.12 * m.tension); // ticking when it gets tense
+          m.next += q; m.step++;
+        }
+      }, 25);
+    },
+    setTension(x) { if (music) music.tension = Math.max(0, Math.min(1, x)); },
+    musicOff(fast = false) {
+      if (!music) return;
+      const m = music; music = null; clearInterval(m.timer);
+      m.g.gain.setTargetAtTime(0.0001, now(), fast ? 0.05 : 0.4);
+      setTimeout(() => m.g.disconnect(), 3000);
     },
     droneOff() {
       if (!drone) return;

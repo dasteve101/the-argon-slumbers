@@ -189,8 +189,9 @@ function openDoor(cx, cy) {
   R.open[cy * R.w + cx] = 1;
   computeLight();
   const [g, p] = posAudio(cx + 0.5, cy + 0.5);
-  Aud.creak(Math.max(0.3, g), p, ch === 'A');
-  addNoise((ch === 'A' ? 20 : 6) * cls().noise, cx + 0.5, cy + 0.5);
+  Aud.creak(Math.max(0.5, g), p, ch === 'A');
+  addNoise((ch === 'A' ? 20 : 12) * cls().noise, cx + 0.5, cy + 0.5);
+  sub('', ch === 'A' ? '*CREEEEEAK*' : '*creeeak*', 1.5);
 }
 
 function findTarget() {
@@ -354,6 +355,8 @@ function update(dt) {
 
   // warnings & ambience
   const danger = Math.max(R.noise, R.light);
+  R.tension = (R.tension || 0) + (danger / 100 - (R.tension || 0)) * Math.min(1, dt * 2);
+  Aud.setTension(R.tension);
   if (danger > 70) {
     if ((R.hbT -= dt) <= 0) { R.hbT = 1.2 - (danger - 70) / 60; Aud.heart(0.6); }
     if ((R.mumbleCD -= dt) <= 0) { R.mumbleCD = 9; Aud.mumble(0.8); sub('', 'The Argon stirs in her sleep...', 2.5); }
@@ -387,7 +390,7 @@ function follow(k, i, dt) {
 function wake(reason) {
   if (S.mode !== 'play') return;
   S.mode = 'waking'; R.reason = reason; R.wakeT = 0;
-  Aud.shriek(); Aud.droneOff();
+  Aud.shriek(); Aud.droneOff(); Aud.musicOff(true);
   R.subs = []; sub('', reason === 'Too much light!' ? 'Light spills under her door...' : 'Something heard you...', 3);
 }
 function updateWaking(dt) {
@@ -735,7 +738,7 @@ function lock() { try { const p = wrap.requestPointerLock(); if (p && p.catch) p
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
 function pause() { if (S.mode !== 'play') return; S.mode = 'paused'; for (const k in keys) keys[k] = false; show('s-pause'); }
 function resume() { show(null); S.mode = 'play'; lock(); }
-function toMenu() { S.mode = 'menu'; Aud.droneOff(); if (document.pointerLockElement) document.exitPointerLock(); buildLevels(); show('s-levels'); }
+function toMenu() { S.mode = 'menu'; Aud.droneOff(); Aud.musicOff(); if (document.pointerLockElement) document.exitPointerLock(); buildLevels(); show('s-levels'); }
 
 function buildSelect() {
   const box = $('cards'); box.innerHTML = '';
@@ -773,10 +776,10 @@ function startLevel(i) {
   Aud.init();
   loadLevel(i); S.lvl = i;
   S.mode = 'play'; showMap = false;
-  show(null); lock(); Aud.droneOn();
+  show(null); lock(); Aud.droneOn(); Aud.musicOn();
 }
 function win() {
-  S.mode = 'won'; Aud.win(); Aud.droneOff();
+  S.mode = 'won'; Aud.win(); Aud.droneOff(); Aud.musicOff();
   if (document.pointerLockElement) document.exitPointerLock();
   S.unlocked = Math.max(S.unlocked, Math.min(LEVELS.length, R.n + 2));
   localStorage.setItem('argonUnlocked', S.unlocked);
