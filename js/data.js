@@ -12,10 +12,10 @@ const CLASSES = {
     stats: { Speed: 4, Quietness: 3, Torch: 3, 'Kid skills': 4 },
     walk: 3.3, run: 5.6, noise: 1.0, torch: 0.7, range: 7, dim: false, light: 1.0, fuss: 0.75, calm: 1.0,
   },
-  inexperienced: {
-    name: 'Inexperienced', titleF: 'Aunty', titleM: 'Uncle',
+  inlaw: {
+    name: 'In-law', titleF: 'Aunty', titleM: 'Uncle',
     blurb: 'Married into the family. Has never met the Argon. Stomps around like a baby elephant.',
-    perks: ['Fastest runner', 'LOUDEST feet', 'Huge bright torch (fills the light meter fast)'],
+    perks: ['Inexperienced', 'Fastest runner', 'LOUDEST feet', 'Huge bright torch (fills the light meter fast)'],
     stats: { Speed: 5, Quietness: 1, Torch: 5, 'Kid skills': 2 },
     walk: 3.1, run: 6.0, noise: 1.4, torch: 1.0, range: 11, dim: false, light: 1.45, fuss: 1.0, calm: 0.9,
   },
