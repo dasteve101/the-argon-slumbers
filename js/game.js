@@ -1,6 +1,6 @@
 'use strict';
 // ---------------------------------------------------------------------------
-// Return of the Argon: raycaster engine, game logic, HUD and menus.
+// The Argon Slumbers: raycaster engine, game logic, HUD and menus.
 // ---------------------------------------------------------------------------
 const W = 400, H = 250, PLANE = 0.66, V = W / (2 * PLANE), BASE_AMB = 0.085;
 const WALLCH = 'B#WKPNTGSXDA';

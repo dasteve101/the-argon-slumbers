@@ -1,4 +1,4 @@
-# Return of the Argon
+# The Argon Slumbers
 
 A spooky-fun, Doom-style first-person stealth game for the browser. You're babysitting in the house where the Argon sleeps. Complete each mission without waking her.
 
