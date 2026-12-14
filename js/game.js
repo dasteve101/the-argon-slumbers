@@ -244,8 +244,6 @@ function dropSpot(at, takes, label, tex, h) {
 }
 // A sleepwalker back in bed nods off again; the gaps get shorter as the night goes on.
 function sleepAgain(k) { k.sleepT = (9 + Math.random() * 9) * (0.55 + 0.45 * Math.max(0, R.flags.left) / 150); }
-// Deadlines scale with how fast this babysitter can run, so the slow grandparent still has a chance.
-function levelTime(t) { return t * Math.pow(5.6 / cls().run, 0.8); }
 function stationOn(e) { return R.def.stations || e.gives === 'snack'; }
 function promptFor(t) {
   if (!t) return null;

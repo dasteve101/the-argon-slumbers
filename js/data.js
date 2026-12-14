@@ -434,7 +434,7 @@ const LEVELS = [
       'BWWWWWWWGGGGXXGGGXXGGSSSSSSSSSB',
       'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
     ],
-    setup(R) { R.flags.left = levelTime(135); R.flags.put = { dishes: 0, blocks: 0, clothes: 0 }; },
+    setup(R) { R.flags.left = 135; R.flags.put = { dishes: 0, blocks: 0, clothes: 0 }; },
     update(R, dt) { deadline(R, dt, 'Mum and Dad came home to a messy house!', 'The front door bangs open: "WE\'RE HOOOME!"'); },
     objectives(R) {
       const p = R.flags.put, n = t => this.mess.filter(m => m === t).length;
@@ -493,7 +493,7 @@ const LEVELS = [
     setup(R) {
       const a = kid(6); a.follow = true; a.noTeleport = true; a.solid = false; R.followers.push(a);
       a.roarT = 14; a.shoutCD = 0; a.farT = 0;
-      R.flags.left = levelTime(110);
+      R.flags.left = 110;
     },
     update(R, dt) {
       const a = kid(6);
@@ -579,7 +579,7 @@ const LEVELS = [
       'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
     ],
     setup(R) {
-      R.flags.left = levelTime(95); R.flags.queue = 0; R.flags.built = 0; R.flags.prog = 0; R.flags.tapT = 0;
+      R.flags.left = 95; R.flags.queue = 0; R.flags.built = 0; R.flags.prog = 0; R.flags.tapT = 0;
       const a = kid(4); a.fuss = 20; a.fussRate = 0.6;
     },
     update(R, dt) {
@@ -700,7 +700,7 @@ const LEVELS = [
       'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
     ],
     setup(R) {
-      R.flags.left = levelTime(160); R.flags.home = 0;
+      R.flags.left = 160; R.flags.home = 0;
       for (const id of [1, 2, 3, 4, 5, 6]) { const k = kid(id); k.fuss = 10 + Math.random() * 30; k.fussRate = 0.45 + Math.random() * 0.3; }
     },
     update(R, dt) {
