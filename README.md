@@ -14,14 +14,13 @@ A spooky-fun, Doom-style first-person stealth game for the browser. You're babys
 | E | Use / pick up / talk (once every 15s) / give |
 | F | Torch on/off |
 | Scroll (Grandparent) | Dim the torch |
-| M | Map |
 | Esc | Pause |
 
 ## Running locally
 
 It's plain static files with no build step: open `index.html` in a browser.
 
-Dev shortcuts (URL params): `?play=N` jumps straight into level N; add `&cls=grandparent`, `&torch`, `&map`, `&open` (all doors), `&x=..&y=..&a=..` (position/angle), `&wake` (start the chase).
+Dev shortcuts (URL params): `?play=N` jumps straight into level N; add `&cls=grandparent`, `&torch`, `&open` (all doors), `&x=..&y=..&a=..` (position/angle), `&wake` (start the chase).
 
 ## Code
 

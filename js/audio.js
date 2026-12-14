@@ -115,6 +115,21 @@ const Aud = (() => {
       }
       nz(b, t, 1.4, 'highpass', 1500, 1, 0.3, 0.05);
     },
+    rattle(g = 1, p = 0) {
+      if (!ok()) return;
+      const t = now(), b = bus(g, p);
+      nz(b, t, 0.25, 'lowpass', 500, 1, 0.5); // the thump
+      for (let i = 0; i < 9; i++) { const dt = i * 0.045 + Math.random() * 0.03; osc(b, t + dt, 0.06, 'triangle', 2500 + Math.random() * 2500, null, 0.18); nz(b, t + dt, 0.03, 'highpass', 4000, 1, 0.25); }
+    },
+    smash(g = 1, p = 0) {
+      if (!ok()) return;
+      const t = now(), b = bus(g, p);
+      nz(b, t, 0.6, 'highpass', 2500, 0.8, 1.0, 0.002);
+      nz(b, t, 0.2, 'lowpass', 600, 1, 0.6);
+      for (let i = 0; i < 14; i++) { const dt = Math.random() * 0.5; osc(b, t + dt, 0.12 + Math.random() * 0.2, 'sine', 2000 + Math.random() * 4000, null, 0.2); }
+      nz(b, t + 0.35, 0.3, 'highpass', 3500, 1, 0.5);
+    },
+    crunch(g = 1, p = 0) { if (!ok()) return; const t = now(), b = bus(g, p); for (let i = 0; i < 4; i++) nz(b, t + i * 0.03, 0.03, 'highpass', 3000, 1, 0.3); },
     bang(g = 1, p = 0) { if (!ok()) return; const t = now(), b = bus(g, p); nz(b, t, 0.4, 'lowpass', 300, 1, 0.9); osc(b, t, 0.3, 'sine', 90, 40, 0.6); },
     scuttle(g = 1, p = 0) { if (!ok()) return; nz(bus(g, p), now(), 0.05, 'lowpass', 450, 1, 0.6); },
     scare() {

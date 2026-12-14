@@ -20,7 +20,6 @@ const S = { cls: 'sibling', gender: 'f', unlocked: Math.max(1, +(localStorage.ge
 const P = { x: 2, y: 2, a: 0, torch: false, dim: 0.5, stepAcc: 0, bobT: 0, moving: false, running: false };
 let R = null;
 const keys = {};
-let showMap = false;
 
 const cls = () => CLASSES[S.cls];
 const who = () => (S.gender === 'f' ? cls().titleF : cls().titleM);
@@ -55,12 +54,13 @@ function ent(o) {
 function loadLevel(n) {
   const def = LEVELS[n], rows = def.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
   R = {
-    def, n, w, h, map: new Array(w * h), open: new Uint8Array(w * h), zone: new Uint8Array(w * h), argonRoom: new Uint8Array(w * h),
+    def, n, w, h, map: new Array(w * h), open: new Uint8Array(w * h), zone: new Uint8Array(w * h), argonRoom: new Uint8Array(w * h), creaky: new Uint8Array(w * h), lastCell: -1,
     floorT: new Array(w * h), ents: [], bed: { x: 1, y: 1 }, noise: 0, light: 0, inv: [], t: 0, talkCD: 0,
     toasts: [], subs: [], trail: [], followers: [], flags: {}, winT: -1, wakeT: 0, argon: null, flick: 1,
     lightOffT: 0, breathT: 2, hbT: 0, mumbleCD: 6, reason: '', distF: null, distT: 0, scutT: 0,
   };
   let toy = 0;
+  const creaky = [];
   const toys = ['bunny', 'unicorn', 'dino'];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let ch = rows[y][x]; if (ch === undefined || ch === ' ') ch = 'B';
@@ -90,9 +90,13 @@ function loadLevel(n) {
       case 'y': ent({ ...at, kind: 'deco', tex: TX.spr.plant, h: 0.7, solid: true, r: 0.25 }); break;
       case 'u': ent({ ...at, kind: 'deco', tex: TX.spr.table, h: 0.45, solid: true, r: 0.4 }); break;
       case 'w': ent({ ...at, kind: 'deco', tex: TX.spr.toybox, h: 0.4, solid: true, r: 0.3 }); break;
+      case 'c': ent({ ...at, kind: 'deco', bump: 'rattle', tex: TX.spr.cupboard, h: 1.05, solid: true, r: 0.38, cd: 0 }); break;
+      case 'f': ent({ ...at, kind: 'deco', bump: 'smash', tex: TX.spr.plates, h: 0.55, solid: true, r: 0.45 }); break;
+      case 'x': creaky.push(i); break;
     }
   }
   floodRooms();
+  for (const i of creaky) { R.floorT[i] = TX.floors.creaky; R.creaky[i] = 1; }
   computeLight();
   def.setup && def.setup.call(def, R);
   P.torch = false; P.dim = 0.5; P.stepAcc = 0;
@@ -188,13 +192,13 @@ function say(k, text, t = 3) {
   if (!/WAA|OVER HE/.test(text)) Aud.blip(k.def.pitch, g, p);
 }
 
-function openDoor(cx, cy) {
+function openDoor(cx, cy, byKid = false) {
   const ch = cellCh(cx, cy);
   R.open[cy * R.w + cx] = 1;
   computeLight();
   const [g, p] = posAudio(cx + 0.5, cy + 0.5);
   Aud.creak(Math.max(0.5, g), p, ch === 'A');
-  addNoise((ch === 'A' ? 20 : 12) * cls().noise, cx + 0.5, cy + 0.5);
+  addNoise((ch === 'A' ? 20 : 12) * (byKid ? 1 : cls().noise), cx + 0.5, cy + 0.5);
   sub('', ch === 'A' ? '*CREEEEEAK*' : '*creeeak*', 1.5);
 }
 
@@ -264,12 +268,34 @@ function interact() {
 const TALK_CD = 15; // seconds between soothing chats (shared by all kids)
 const talkWait = () => (R.talkCD > 0 ? ` (ready in ${Math.ceil(R.talkCD)}s)` : '');
 function talk(k) {
+  if (k.storming && R.talkCD <= 0) turnBack(k);
   if (R.talkCD > 0) { toast(`You've run out of soothing words. Try again in ${Math.ceil(R.talkCD)}s.`, 1.5); return; }
   R.talkCD = TALK_CD;
   k.fuss = Math.max(0, k.fuss - 30 * cls().calm);
   if (k.fuss < 88) k.crying = false;
   playerSay(pick(SOOTHE));
   k.pending = { text: pick(k.def.talk), t: 0.8 };
+}
+
+// ------------------------------------------------------------ noise traps
+function bumpInto(e, run) {
+  const c = cls(), [g, p] = posAudio(e.x, e.y);
+  if (e.bump === 'rattle') {
+    if (R.t < e.cd) return;
+    e.cd = R.t + 1.2;
+    Aud.rattle(Math.max(0.6, g), p); sub('', '*RATTLE RATTLE CLINK*', 1.5);
+    addNoise((run ? 26 : 15) * (0.4 + 0.6 * c.noise), e.x, e.y);
+  } else if (e.bump === 'smash') {
+    e.bump = null; e.tex = TX.spr.tableBare;
+    // the plates fall towards the side you bumped them from
+    const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1;
+    ent({ x: e.x + dx / d * 0.5, y: e.y + dy / d * 0.5, kind: 'hazard', type: 'shards', tex: TX.spr.shards, h: 0.12, armed: false });
+    Aud.smash(1, p); sub('', '*CRASH!* The plates smash on the floor!', 2.5);
+    addNoise(45, e.x, e.y);
+    let near = null, nd = 9;
+    for (const k of R.ents) if (k.kind === 'kid' && !k.hidden) { const kd = dist(k.x, k.y, e.x, e.y); if (kd < nd) { nd = kd; near = k; } }
+    if (near) say(near, pick(['Uh-ohhh!', 'Ooooh, you broke it!', "I'm telling!"]), 2.5);
+  }
 }
 
 // ------------------------------------------------------------------ update
@@ -292,7 +318,15 @@ function movePlayer(dt) {
   for (const e of R.ents) {
     if (!e.solid) continue;
     const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy), m = e.r + 0.22;
-    if (d < m && d > 1e-4) moveCircle(P, dx / d * (m - d), dy / d * (m - d), 0.22);
+    if (d < m && d > 1e-4) { moveCircle(P, dx / d * (m - d), dy / d * (m - d), 0.22); if (e.bump) bumpInto(e, run); }
+  }
+  const cell = cellIdx(P.x, P.y);
+  if (cell !== R.lastCell) {
+    R.lastCell = cell;
+    if (R.creaky[cell]) {
+      const [g, p] = posAudio(P.x, P.y); Aud.creak(0.55 * Math.min(1, c.noise + 0.3), p);
+      sub('', '*creak*', 1); addNoise((run ? 14 : 9) * c.noise);
+    }
   }
   const moved = dist(ox, oy, P.x, P.y);
   P.bobT += moved * 1.6;
@@ -318,6 +352,7 @@ function update(dt) {
     if (d < 0.32 && e.armed) {
       e.armed = false;
       if (e.type === 'lego') { Aud.ow(); playerSay(S.cls === 'grandparent' ? 'Mmmf! (Lego.)' : 'OW! OW! OW! LEGO!'); addNoise(22 * c.noise); }
+      else if (e.type === 'shards') { Aud.crunch(); sub('', '*crunch*', 1); addNoise(8 * c.noise); }
       else { Aud.squeak(); sub('', '*SQUEEEAK*', 1.5); addNoise(18 * (0.5 + 0.5 * c.noise)); }
     } else if (d > 0.7) e.armed = true;
   }
@@ -329,6 +364,7 @@ function update(dt) {
     if (k.bubble && (k.bubble.t -= dt) <= 0) k.bubble = null;
     if (k.pending && (k.pending.t -= dt) <= 0) { say(k, k.pending.text, 2.5); k.pending = null; }
     if (k.follow) follow(k, R.followers.indexOf(k), dt);
+    stormCheck(k, dt);
     if (k.fussRate) k.fuss = clamp(k.fuss + k.fussRate * (k.fussRate > 0 ? c.fuss : 1) * dt, 0, 100);
     if (!k.noCry) {
       if (k.fuss >= 100 && !k.crying) { k.crying = true; k.cryT = 0; }
@@ -385,6 +421,77 @@ function tickText(dt) {
   for (const s of R.toasts) s.t -= dt;
   R.toasts = R.toasts.filter(s => s.t > 0);
 }
+// ------------------------------------------- kids storming off to the Argon
+// A kid close to a tantrum stomps off towards the Argon's door. If they get
+// there they start knocking on it. Talking to them (or calming them right
+// down) turns them round and sends them back to where they were.
+const STORM_AT = 80;
+function argonDoorSpot() {
+  if (R.stormSpot !== undefined) return R.stormSpot;
+  R.stormSpot = null;
+  for (let i = 0; i < R.map.length; i++) {
+    if (R.map[i] !== 'A') continue;
+    const x = i % R.w, y = (i / R.w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = (y + dy) * R.w + x + dx;
+      if (R.map[ni] === '.' && !R.argonRoom[ni]) R.stormSpot = { cell: ni, door: i, field: bfsFrom(x + dx, y + dy) };
+    }
+  }
+  return R.stormSpot;
+}
+function canStorm(k) { return !k.def.crib && !k.hidden && !k.follow && !k.noCry && !k.home && k.fussRate > 0; }
+function stormCheck(k, dt) {
+  if (k.storming) {
+    if (k.fuss < 60 || k.fussRate <= 0) { turnBack(k); return; }
+    const spot = argonDoorSpot();
+    if (walkField(k, spot.field, 1.3, dt)) {
+      if ((k.knockT -= dt) <= 0) {
+        k.knockT = 1.4;
+        const dx = spot.door % R.w + 0.5, dy = ((spot.door / R.w) | 0) + 0.5;
+        const [g, p] = posAudio(dx, dy); Aud.bang(Math.max(0.5, g) * 0.6, p);
+        say(k, pick(['*KNOCK KNOCK*', 'ARGON! Wake UP!', '*BANG BANG*']), 1.2);
+        addNoise(14, dx, dy);
+      }
+    }
+  } else if (k.returning) {
+    if (walkField(k, k.homeField, 1.6, dt)) { k.returning = false; k.x = k.hx; k.y = k.hy; }
+  } else if (k.fuss >= STORM_AT && canStorm(k) && argonDoorSpot()) {
+    if (k.hx === undefined) { k.hx = k.x; k.hy = k.y; }
+    k.storming = true; k.knockT = 0.5; k.stepAcc = 0;
+    say(k, pick(["I'm going to wake up the ARGON!", "I'm telling the Argon on you!", "FINE! I'm going to the Argon!"]), 3);
+    toast(`${k.def.name} is stomping off towards the Argon's room! Talk to them!`, 3);
+  }
+}
+function turnBack(k) {
+  k.storming = false; k.returning = true;
+  k.homeField = bfsFrom(Math.floor(k.hx), Math.floor(k.hy));
+  k.pending = { text: pick(['Fiiine...', 'Okay, okay...', 'Hmph. Okay.']), t: 0.8 };
+}
+// Walk a kid one step along a BFS distance field. Returns true once arrived.
+function walkField(k, f, speed, dt) {
+  const c = cellIdx(k.x, k.y);
+  if (f[c] < 0) return true;
+  let tx, ty;
+  if (f[c] === 0) { tx = (c % R.w) + 0.5; ty = ((c / R.w) | 0) + 0.5; }
+  else {
+    const x = c % R.w, y = (c / R.w) | 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = (y + dy) * R.w + x + dx;
+      if (f[ni] === f[c] - 1) {
+        if (isDoor(R.map[ni]) && !R.open[ni]) { openDoor(x + dx, y + dy, true); }
+        tx = x + dx + 0.5; ty = y + dy + 0.5; break;
+      }
+    }
+  }
+  const d = dist(k.x, k.y, tx, ty);
+  if (f[c] === 0 && d < 0.1) return true;
+  const sp = Math.min(d, speed * dt);
+  // head for the cell centre, sliding round corners
+  k.x += (tx - k.x) / d * sp; k.y += (ty - k.y) / d * sp;
+  if ((k.stepAcc = (k.stepAcc || 0) + sp) > 0.6) { k.stepAcc = 0; addNoise(1.2, k.x, k.y); const [g, p] = posAudio(k.x, k.y, 10); Aud.step(false, g * 0.8); }
+  return false;
+}
+
 function follow(k, i, dt) {
   const tr = R.trail, tgt = tr[Math.max(0, tr.length - 1 - 3 * (i + 1))] || P;
   const dp = dist(k.x, k.y, P.x, P.y);
@@ -654,8 +761,6 @@ function drawHUD() {
   }
   for (const t of R.toasts) txt(ctx, t.text, HW / 2, HH * 0.3, 9 * u, '#ffe08a', 'center');
 
-  if (showMap) drawMap(ctx, HW, HH, u);
-  else txt(ctx, 'M: map', HW - 6 * u, 8 * u, 6 * u, '#888', 'right', false);
 }
 function drawBubble(ctx, text, x, y, u, HW) {
   ctx.font = `bold ${8 * u}px ${FONT}`;
@@ -664,32 +769,6 @@ function drawBubble(ctx, text, x, y, u, HW) {
   ctx.fillStyle = 'rgba(255,255,255,0.92)'; rrect(ctx, bx, by, w, h, 4 * u); ctx.fill();
   ctx.beginPath(); ctx.moveTo(clamp(x, bx + 4 * u, bx + w - 4 * u) - 3 * u, by + h); ctx.lineTo(clamp(x, bx + 4 * u, bx + w - 4 * u), by + h + 4 * u); ctx.lineTo(clamp(x, bx + 4 * u, bx + w - 4 * u) + 3 * u, by + h); ctx.fill();
   ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + w / 2, by + h / 2);
-}
-function drawMap(ctx, HW, HH, u) {
-  const cs = Math.min(110 * u / R.w, 90 * u / R.h), ox = HW - R.w * cs - 6 * u, oy = 6 * u;
-  ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(ox - 3 * u, oy - 3 * u, R.w * cs + 6 * u, R.h * cs + 6 * u);
-  for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
-    const i = y * R.w + x, ch = R.map[i];
-    let col = null;
-    if (ch === '.') col = R.zone[i] ? '#6b5a1e' : R.argonRoom[i] ? '#3a1a22' : '#333';
-    else if (ch === 'A') col = R.open[i] ? '#3a1a22' : '#c0392b';
-    else if (ch === 'D') col = R.open[i] ? '#333' : '#8b5a2b';
-    else col = '#777';
-    ctx.fillStyle = col; ctx.fillRect(ox + x * cs, oy + y * cs, cs + 0.5, cs + 0.5);
-  }
-  for (const e of R.ents) {
-    let c = null;
-    if (e.kind === 'kid') c = '#4fc3f7'; else if (e.kind === 'item') c = '#f5c542'; else if (e.kind === 'station' && stationOn(e)) c = '#9b59b6';
-    if (!c) continue;
-    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ox + e.x * cs, oy + e.y * cs, cs * 0.35, 0, 7); ctx.fill();
-  }
-  ctx.fillStyle = '#e74c3c'; ctx.font = `bold ${cs * 1.2}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('Z', ox + R.bed.x * cs, oy + R.bed.y * cs);
-  const px = ox + P.x * cs, py = oy + P.y * cs;
-  ctx.fillStyle = '#fff'; ctx.beginPath();
-  ctx.moveTo(px + Math.cos(P.a) * cs, py + Math.sin(P.a) * cs);
-  ctx.lineTo(px + Math.cos(P.a + 2.5) * cs * 0.7, py + Math.sin(P.a + 2.5) * cs * 0.7);
-  ctx.lineTo(px + Math.cos(P.a - 2.5) * cs * 0.7, py + Math.sin(P.a - 2.5) * cs * 0.7); ctx.fill();
 }
 function drawJumpscare(ctx, t, w, h) {
   const k = Math.min(1, t / 0.15), sh = (1.2 - Math.min(1, t)) * h * 0.04;
@@ -724,7 +803,6 @@ addEventListener('keydown', e => {
   if (S.mode !== 'play') return;
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyF') { P.torch = !P.torch; Aud.click(); }
-  if (e.code === 'KeyM') showMap = !showMap;
   if (cls().dim && (e.code === 'BracketLeft' || e.code === 'KeyQ')) P.dim = clamp(P.dim - 0.1, 0.15, 0.85);
   if (cls().dim && (e.code === 'BracketRight' || e.code === 'KeyR')) P.dim = clamp(P.dim + 0.1, 0.15, 0.85);
   if (e.code === 'Escape' && !document.pointerLockElement) pause();
@@ -783,7 +861,7 @@ function showBrief(i) {
 function startLevel(i) {
   Aud.init();
   loadLevel(i); S.lvl = i;
-  S.mode = 'play'; showMap = false;
+  S.mode = 'play';
   show(null); lock(); Aud.droneOn(); Aud.musicOn();
 }
 function win() {
@@ -847,7 +925,6 @@ if (qs.has('play')) {
   if (qs.has('a')) P.a = +qs.get('a');
   if (qs.has('x')) { P.x = +qs.get('x'); P.y = +qs.get('y'); }
   if (qs.has('open')) R.open.fill(1);
-  if (qs.has('map')) showMap = true;
   if (qs.has('wake')) { wake('Too much noise!'); R.wakeT = 1.2; R.argon = null; }
   if (qs.has('scare')) { S.mode = 'caught'; R.caughtT = +qs.get('scare'); }
 }
