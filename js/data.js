@@ -337,7 +337,7 @@ const LEVELS = [
       'He dares you to fetch <b>the Argon\'s hairbrush</b> from her dresser.',
       'You are a grown-up. You should say no.',
       '<b>You did not say no.</b>',
-      'Sneak into her room, grab the hairbrush and bring it back to Victor. She is RIGHT THERE. Every sound in that room counts double.',
+      'Sneak into her room, grab the hairbrush and bring it back to Victor. She is RIGHT THERE. Every sound in that room is extra loud, and if you switch your torch on in there she will wake up in about a second.',
     ],
     angle: Math.PI / 2,
     argonDoor: true,

@@ -165,7 +165,11 @@ function ambAt(x, y) {
 // -------------------------------------------------------------- game state
 const torchB = () => (cls().dim ? P.dim : cls().torch);
 const torchR = () => (cls().dim ? 2.5 + 9 * P.dim : cls().range);
-function prox(x, y) { return clamp(2.2 - dist(x, y, R.bed.x, R.bed.y) / 7, 0.35, 2.2); }
+// How much noise/light counts, by distance from the Argon's bed: rises steeply as you get close.
+function prox(x, y) { return 0.35 + 4 * Math.exp(-dist(x, y, R.bed.x, R.bed.y) / 3.5); }
+const inArgonRoom = (x, y) => !!R.argonRoom[cellIdx(x, y)];
+// A torch on inside her room wakes her in about a second (normal torch).
+function lightProx(x, y) { return inArgonRoom(x, y) ? 24 : 0.3 + 6 * Math.exp(-dist(x, y, R.bed.x, R.bed.y) / 3); }
 function addNoise(a, x = P.x, y = P.y) { if (S.mode === 'play') R.noise += a * prox(x, y); }
 function has(item) { return R.inv.includes(item); }
 function take(item) { const i = R.inv.indexOf(item); if (i >= 0) R.inv.splice(i, 1); }
@@ -346,7 +350,8 @@ function update(dt) {
   }
 
   // meters
-  if (P.torch) { R.light += 6 * torchB() * c.light * prox(P.x, P.y) * dt; R.lightOffT = 0; }
+  if (P.torch) { R.light += 6 * torchB() * c.light * lightProx(P.x, P.y) * dt; R.lightOffT = 0;
+    if (inArgonRoom(P.x, P.y) && !R.torchWarned) { R.torchWarned = true; sub('', 'Your torch is ON in her room! TURN IT OFF!', 2); } }
   else if ((R.lightOffT += dt) > 0.4) R.light -= 10 * dt;
   R.noise -= 6 * dt;
   R.noise = Math.max(0, R.noise); R.light = Math.max(0, R.light);
