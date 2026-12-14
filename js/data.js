@@ -125,7 +125,7 @@ const LEVELS = [
       ];
     },
     isWon(R) { return R.flags.fed; },
-    winText: 'Nell drinks her bottle and drifts back to sleep. Somewhere down the hall, something big rolls over in bed... and goes on snoring.',
+    winText: 'Nell drinks her bottle and drifts back to sleep. Somewhere down the hall, the Argon rolls over in bed... and goes back to sleep.',
   },
   // -------------------------------------------------------------------------
   {
@@ -363,7 +363,7 @@ const LEVELS = [
     setup(R) {},
     update(R, dt) {
       if (!R.flags.entered && R.argonRoom[cellIdx(P.x, P.y)]) {
-        R.flags.entered = true; sub('', 'It smells like wet dog and old perfume in here...');
+        R.flags.entered = true; sub('', 'Shhh... the Argon is sleeping right here...');
       }
     },
     onPickup(R, item) {
