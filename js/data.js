@@ -308,8 +308,10 @@ const LEVELS = [
         if (!k.wants) {
           k.fussRate = -3;
           if ((k.nextReq -= dt) <= 0) {
-            const other = kid(id === 2 ? 3 : 2).wants;
-            k.wants = pick(['snack', 'juice', 'comic', 'controller'].filter(w => w !== other));
+            // never the same as the other kid's request or this kid's last two
+            const other = kid(id === 2 ? 3 : 2).wants, recent = k.recent || [];
+            k.wants = pick(['snack', 'juice', 'comic', 'controller'].filter(w => w !== other && !recent.includes(w)));
+            k.recent = [k.wants, ...recent].slice(0, 2);
             const ask = { snack: 'Can I have a snack?', juice: "I'm thirsty! Juice please!", comic: 'Can I have a comic?', controller: 'I want the game controller!' }[k.wants];
             say(k, ask, 4);
           }
