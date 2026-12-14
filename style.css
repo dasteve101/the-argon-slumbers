@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 #view, #hud { position: absolute; inset: 0; width: 100%; height: 100%; }
 #view { image-rendering: pixelated; image-rendering: crisp-edges; }
 
-.screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+.screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center;
   gap: 0.8em; padding: 1.5em; text-align: center; background: radial-gradient(ellipse at center, rgba(25, 10, 30, 0.92), rgba(0, 0, 0, 0.97)); cursor: default; overflow: auto; }
 .screen.on { display: flex; }
 

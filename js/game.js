@@ -93,6 +93,7 @@ function loadLevel(n) {
       case 'c': ent({ ...at, kind: 'deco', bump: 'rattle', tex: TX.spr.cupboard, h: 1.05, solid: true, r: 0.38, cd: 0 }); break;
       case 'f': ent({ ...at, kind: 'deco', bump: 'smash', tex: TX.spr.plates, h: 0.55, solid: true, r: 0.45 }); break;
       case 'x': creaky.push(i); break;
+      default: if (def.place && def.place[ch]) def.place[ch].call(def, at, i);
     }
   }
   floodRooms();
@@ -205,7 +206,7 @@ function openDoor(cx, cy, byKid = false) {
 function findTarget() {
   let best = null, bd = 1e9;
   for (const e of R.ents) {
-    if (e.kind !== 'item' && e.kind !== 'station' && e.kind !== 'kid') continue;
+    if (e.kind !== 'item' && e.kind !== 'station' && e.kind !== 'kid' && e.kind !== 'use') continue;
     const d = dist(P.x, P.y, e.x, e.y); if (d > 1.5) continue;
     let da = Math.atan2(e.y - P.y, e.x - P.x) - P.a; da = Math.atan2(Math.sin(da), Math.cos(da));
     if (Math.abs(da) > 0.7) continue;
@@ -220,11 +221,37 @@ function findTarget() {
   }
   return null;
 }
+// Level helpers ----------------------------------------------------------
+// Count down R.flags.left; when it runs out the Argon wakes. Returns true if it did.
+function deadline(R, dt, reason, text) {
+  R.flags.left -= dt;
+  R.urgent = R.flags.left < 20 ? 0.75 : R.flags.left < 45 ? 0.45 : 0;
+  if (R.flags.left <= 0 && !R.def.isWon(R)) { wake(reason, text); return true; }
+  return false;
+}
+// A place to put away one kind of item (sink, toy box...).
+function dropSpot(at, takes, label, tex, h) {
+  ent({ ...at, kind: 'use', tex, h, solid: true, r: 0.4,
+    prompt: () => (has(takes) ? `[E] Put the ${ITEMS[takes].name.toLowerCase()} in the ${label}` : null),
+    use(R, e) {
+      const n = R.inv.filter(i => i === takes).length; if (!n) return;
+      R.inv = R.inv.filter(i => i !== takes); R.flags.put[takes] += n;
+      const [g, p] = posAudio(e.x, e.y);
+      if (takes === 'dishes') { Aud.clink(Math.max(0.5, g), p); addNoise(4 * n * cls().noise, e.x, e.y); sub('', '*clink clink*', 1); }
+      else if (takes === 'blocks') { Aud.tap(Math.max(0.5, g), p); addNoise(2 * n * cls().noise, e.x, e.y); }
+      Aud.pickup();
+    } });
+}
+// A sleepwalker back in bed nods off again; the gaps get shorter as the night goes on.
+function sleepAgain(k) { k.sleepT = (9 + Math.random() * 9) * (0.55 + 0.45 * Math.max(0, R.flags.left) / 150); }
+// Deadlines scale with how fast this babysitter can run, so the slow grandparent still has a chance.
+function levelTime(t) { return t * Math.pow(5.6 / cls().run, 0.8); }
 function stationOn(e) { return R.def.stations || e.gives === 'snack'; }
 function promptFor(t) {
   if (!t) return null;
   if (t.door) return t.door.ch === 'A' ? (R.def.argonDoor ? "[E] Open the Argon's door... very, very carefully" : "The Argon's door. Absolutely not.") : '[E] Open door';
   const e = t.e;
+  if (e.kind === 'use') return e.prompt(R, e);
   if (e.kind === 'item') return `[E] Pick up ${ITEMS[e.item].name}`;
   if (e.kind === 'station') return stationOn(e) ? `[E] Grab a ${ITEMS[e.gives].name.toLowerCase()} from the ${e.label}` : null;
   if (e.kind === 'kid') {
@@ -242,6 +269,7 @@ function interact() {
     openDoor(t.door.cx, t.door.cy); return;
   }
   const e = t.e;
+  if (e.kind === 'use') { e.use(R, e); return; }
   if (e.kind === 'item') {
     if (R.inv.length >= cap()) { toast('Your hands are full!'); return; }
     R.inv.push(e.item); R.ents.splice(R.ents.indexOf(e), 1);
@@ -399,7 +427,8 @@ function update(dt) {
 
   // warnings & ambience
   const danger = Math.max(R.noise, R.light);
-  R.tension = (R.tension || 0) + (danger / 100 - (R.tension || 0)) * Math.min(1, dt * 2);
+  const want = Math.max(danger / 100, R.urgent || 0);
+  R.tension = (R.tension || 0) + (want - (R.tension || 0)) * Math.min(1, dt * 2);
   Aud.setTension(R.tension);
   if (danger > 70) {
     if ((R.hbT -= dt) <= 0) { R.hbT = 1.2 - (danger - 70) / 60; Aud.heart(0.6); }
@@ -442,19 +471,19 @@ function argonDoorSpot() {
 function canStorm(k) { return !k.def.crib && !k.hidden && !k.follow && !k.noCry && !k.home && k.fussRate > 0; }
 function stormCheck(k, dt) {
   if (k.storming) {
-    if (k.fuss < 60 || k.fussRate <= 0) { turnBack(k); return; }
+    if (!k.sleepwalk && (k.fuss < 60 || k.fussRate <= 0)) { turnBack(k); return; }
     const spot = argonDoorSpot();
-    if (walkField(k, spot.field, 1.3, dt)) {
+    if (walkField(k, spot.field, k.sleepwalk ? 0.9 : 1.3, dt)) {
       if ((k.knockT -= dt) <= 0) {
         k.knockT = 1.4;
         const dx = spot.door % R.w + 0.5, dy = ((spot.door / R.w) | 0) + 0.5;
         const [g, p] = posAudio(dx, dy); Aud.bang(Math.max(0.5, g) * 0.6, p);
-        say(k, pick(['*KNOCK KNOCK*', 'ARGON! Wake UP!', '*BANG BANG*']), 1.2);
+        say(k, k.sleepwalk ? pick(['*thud*', '...mmh... *thud*', '*THUD*']) : pick(['*KNOCK KNOCK*', 'ARGON! Wake UP!', '*BANG BANG*']), 1.2);
         addNoise(14, dx, dy);
       }
     }
   } else if (k.returning) {
-    if (walkField(k, k.homeField, 1.6, dt)) { k.returning = false; k.x = k.hx; k.y = k.hy; }
+    if (walkField(k, k.homeField, 1.6, dt)) { k.returning = false; k.x = k.hx; k.y = k.hy; if (k.onHome) k.onHome(k); }
   } else if (k.fuss >= STORM_AT && canStorm(k) && argonDoorSpot()) {
     if (k.hx === undefined) { k.hx = k.x; k.hy = k.y; }
     k.storming = true; k.knockT = 0.5; k.stepAcc = 0;
@@ -465,7 +494,7 @@ function stormCheck(k, dt) {
 function turnBack(k) {
   k.storming = false; k.returning = true;
   k.homeField = bfsFrom(Math.floor(k.hx), Math.floor(k.hy));
-  k.pending = { text: pick(['Fiiine...', 'Okay, okay...', 'Hmph. Okay.']), t: 0.8 };
+  k.pending = { text: k.sleepwalk ? pick(['...zzz...', '...mmh... okay...', '...sleepy...']) : pick(['Fiiine...', 'Okay, okay...', 'Hmph. Okay.']), t: 0.8 };
 }
 // Walk a kid one step along a BFS distance field. Returns true once arrived.
 function walkField(k, f, speed, dt) {
@@ -498,15 +527,15 @@ function follow(k, i, dt) {
   if (dp < 0.9) return;
   const d = dist(k.x, k.y, tgt.x, tgt.y);
   if (d > 0.05) { const sp = Math.min(d, 4.5 * dt); moveCircle(k, (tgt.x - k.x) / d * sp, (tgt.y - k.y) / d * sp, 0.18); }
-  if (dp > 7) { k.x = tgt.x; k.y = tgt.y; }
+  if (dp > 7 && !k.noTeleport) { k.x = tgt.x; k.y = tgt.y; }
 }
 
 // ------------------------------------------------------- the Argon awakens
-function wake(reason) {
+function wake(reason, text) {
   if (S.mode !== 'play') return;
   S.mode = 'waking'; R.reason = reason; R.wakeT = 0;
   Aud.shriek(); Aud.droneOff(); Aud.musicOff(true);
-  R.subs = []; sub('', reason === 'Too much light!' ? 'Light spills under her door...' : 'Something heard you...', 3);
+  R.subs = []; sub('', text || (reason === 'Too much light!' ? 'Light spills under her door...' : 'Something heard you...'), 3);
 }
 function updateWaking(dt) {
   R.wakeT += dt;

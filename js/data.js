@@ -62,6 +62,15 @@ const ITEMS = {
   comic: { name: 'Comic' },
   controller: { name: 'Game controller' },
   brush: { name: "The Argon's hairbrush" },
+  wheels: { name: 'Truck wheels' },
+  ladder: { name: 'Truck ladder' },
+  truckbody: { name: 'Truck body' },
+  bell: { name: 'Truck bell' },
+  dishes: { name: 'Dirty dishes' },
+  blocks: { name: 'Toy blocks' },
+  clothes: { name: 'Dirty washing' },
+  batteries: { name: 'Batteries' },
+  screwdriver: { name: 'Screwdriver' },
 };
 
 const SOOTHE = ["Shhh, it's okay.", 'Shhh! Quiet as a mouse, okay?', "It's alright, I'm here.", 'Shh shh shh...'];
@@ -388,5 +397,348 @@ const LEVELS = [
     },
     isWon(R) { return R.flags.won; },
     winText: 'Victor stares at the hairbrush, then at you. "Legend," he whispers. You decide to put it back tomorrow. Probably.',
+  },
+  // -------------------------------------------------------------------------
+  {
+    title: 'The Big Clean-Up',
+    brief: [
+      'The party is over. The kids are finally asleep. The house is a <b>disaster</b>.',
+      'Mum and Dad will be home any minute. Put everything away before they walk in:',
+      '<b>dishes</b> in the kitchen sink, <b>toy blocks</b> in the playroom toy box, <b>dirty washing</b> in the laundry basket.',
+      'You can carry three things at once. There is no time to tiptoe everywhere... but the Argon is right there in the middle of the house.',
+    ],
+    angle: 0,
+    cap: 3,
+    mess: ['dishes', 'clothes', 'blocks', 'clothes', 'blocks', 'dishes', 'clothes', 'dishes', 'blocks', 'dishes', 'blocks'],
+    place: {
+      M(at) { const it = this.mess[R.flags.mi = (R.flags.mi || 0) + 1, R.flags.mi - 1]; ent({ ...at, kind: 'item', item: it, tex: TX.spr[it], h: 0.28 }); },
+      Y(at) { dropSpot(at, 'blocks', 'toy box', TX.spr.toybox, 0.4); },
+      C(at) { dropSpot(at, 'dishes', 'sink', TX.spr.sink, 0.95); },
+      L(at) { dropSpot(at, 'clothes', 'laundry basket', TX.spr.basket, 0.55); },
+    },
+    map: [
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      'BPPPPPPPPKKKKKKKKKWWWWWWWWWWWWB',
+      'BPY......K..M..C..W...M.....LWB',
+      'BP....x..K........W..........WB',
+      'BP.M.....K.k.x....W....M.....WB',
+      'BP.....n.K.......fW.c........WB',
+      'BPPPPDPPPKKKKKDKKKWWWWWWDWWWWWB',
+      'B#......p.x.....M.....o...x..#B',
+      'B#..........M.o..q.xM........#B',
+      'BWWWDWWWGGGGGGGAGGGGGSSSSDSSSSB',
+      'BW....v.G.c..........S.....l.SB',
+      'BW......G............S...M...SB',
+      'BW.sM...G......z.....S....m..SB',
+      'BW....M.G............S..f...MSB',
+      'BWWWWWWWGGGGXXGGGXXGGSSSSSSSSSB',
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+    ],
+    setup(R) { R.flags.left = levelTime(135); R.flags.put = { dishes: 0, blocks: 0, clothes: 0 }; },
+    update(R, dt) { deadline(R, dt, 'Mum and Dad came home to a messy house!', 'The front door bangs open: "WE\'RE HOOOME!"'); },
+    objectives(R) {
+      const p = R.flags.put, n = t => this.mess.filter(m => m === t).length;
+      return [
+        { text: `Mum and Dad home in: ${mmss(R.flags.left)}`, done: false },
+        { text: `Dishes in the sink (${p.dishes}/${n('dishes')})`, done: p.dishes >= n('dishes') },
+        { text: `Blocks in the toy box (${p.blocks}/${n('blocks')})`, done: p.blocks >= n('blocks') },
+        { text: `Washing in the basket (${p.clothes}/${n('clothes')})`, done: p.clothes >= n('clothes') },
+      ];
+    },
+    isWon(R) { const p = R.flags.put; return p.dishes + p.blocks + p.clothes >= this.mess.length; },
+    winText: 'Keys rattle in the front door just as you drop the last sock in the basket. "Wow," says Mum. "Was it a quiet night?" You smile. "Very."',
+  },
+  // -------------------------------------------------------------------------
+  {
+    title: 'Little Shadow',
+    brief: [
+      '<b>Alfie</b> won\'t go to sleep. His dinosaur nightlight has gone out, and he won\'t let you out of his sight.',
+      'Fix the nightlight: find <b>batteries</b> (kitchen) and a <b>screwdriver</b> (study). And find <b>Roary</b>, his toy dinosaur, who is somewhere in the laundry.',
+      'Alfie follows you <b>everywhere</b>. Every so often he does a BIG dinosaur ROAR. Talk to him to shush him before he does.',
+      'Don\'t run off and leave him behind, or he\'ll yell for you.',
+    ],
+    angle: 0,
+    place: {
+      I(at) { ent({ ...at, kind: 'item', item: 'batteries', tex: TX.spr.batteries, h: 0.22 }); },
+      H(at) { ent({ ...at, kind: 'item', item: 'screwdriver', tex: TX.spr.screwdriver, h: 0.26 }); },
+      R(at) { ent({ ...at, kind: 'item', item: 'dino', tex: TX.spr.dino, h: 0.3 }); },
+      Q(at) {
+        ent({ ...at, kind: 'use', tex: TX.spr.nightlightOff, h: 0.14, z: 0.3, solid: true, r: 0.3,
+          prompt: () => R.flags.fixed ? null : (has('batteries') && has('screwdriver') ? "[E] Fix Alfie's nightlight" : "Alfie's nightlight is broken. You need batteries and a screwdriver."),
+          use(R, e) {
+            if (R.flags.fixed || !has('batteries') || !has('screwdriver')) return;
+            take('batteries'); take('screwdriver'); R.flags.fixed = true;
+            e.tex = TX.spr.nightlight; e.emissive = true; e.light = { r: 3, i: 0.35 }; computeLight();
+            Aud.pickup(); say(kid(6), 'YAY! Dino light!', 3);
+          } });
+      },
+    },
+    map: [
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      'BTTTTTTTTGGGXXGGGXXGGSSSSSSSSSB',
+      'BTeQ....yG.........f.S.....m.SB',
+      'BT.......G.....z.....S.......SB',
+      'BT....p6.G...........S.......SB',
+      'BT.......G.c.........S.l....HSB',
+      'BTTTTDTTTGGGGGGAGGGGGSSSSDSSSSB',
+      'B#........x......q..x.o......#B',
+      'B#......o.....x.........x....#B',
+      'BKKKKDKKKKWWWWWDWWWWNNNNNDNNNNB',
+      'BKc.k..j..Wl........N.c...f..NB',
+      'BK...x....W..s..x...N........NB',
+      'BKI......fW.......v.N.......RNB',
+      'BKKKKKKKKKWWWWWWWWWWNNNNNNNNNNB',
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+    ],
+    setup(R) {
+      const a = kid(6); a.follow = true; a.noTeleport = true; a.solid = false; R.followers.push(a);
+      a.roarT = 14; a.shoutCD = 0; a.farT = 0;
+      R.flags.left = levelTime(110);
+    },
+    update(R, dt) {
+      const a = kid(6);
+      if (deadline(R, dt, 'Alfie got overtired and had a meltdown!', 'Alfie flops on the floor and SCREAMS...')) return;
+      if (R.flags.roary && R.flags.fixed) return;
+      a.roarT -= dt;
+      if (a.roarT < 3 && !a.warned) { a.warned = true; say(a, "I'm gonna do a BIG roar...", 2.5); }
+      if (a.roarT <= 0) {
+        a.roarT = 13 + Math.random() * 7; a.warned = false;
+        playAt('roar', a.x, a.y, a.def.pitch); say(a, 'RAAAWWRRR!!', 2); addNoise(16, a.x, a.y);
+      }
+      a.shoutCD -= dt;
+      if (dist(P.x, P.y, a.x, a.y) > 5.5) {
+        if ((a.farT += dt) > 1.2 && a.shoutCD <= 0) {
+          a.shoutCD = 3; playAt('shout', a.x, a.y, a.def.pitch); say(a, 'WAIT FOR MEEEE!', 2); addNoise(18, a.x, a.y);
+        }
+      } else a.farT = 0;
+    },
+    chatter(R, k) { return pick(['Where are we going?', 'Rawr!', 'Is the Argon a dinosaur?', "I'm not tired."]); },
+    kidPrompt(R, k) {
+      if (has('dino')) return '[E] Give Alfie Roary';
+      return `[E] Shush Alfie${talkWait()}`;
+    },
+    interactKid(R, k) {
+      if (has('dino')) { take('dino'); R.flags.roary = true; say(k, 'ROARY!! *hug*', 3); Aud.pickup(); return true; }
+      if (R.talkCD > 0) { toast(`You've run out of shushing. Try again in ${Math.ceil(R.talkCD)}s.`, 1.5); return true; }
+      R.talkCD = 15; k.roarT = Math.max(k.roarT, 16); k.warned = false;
+      playerSay(pick(['Shhh! Dinosaurs hunt very, very quietly...', 'Shh, the quietest dinosaur wins!']));
+      k.pending = { text: pick(['Okay... quiet dino...', '*tiny rawr*']), t: 0.8 };
+      return true;
+    },
+    objectives(R) {
+      const a = kid(6);
+      return [
+        { text: `Alfie gets overtired in: ${mmss(R.flags.left)}`, done: false },
+        { text: 'Find batteries', done: has('batteries') || !!R.flags.fixed },
+        { text: 'Find a screwdriver', done: has('screwdriver') || !!R.flags.fixed },
+        { text: "Fix Alfie's nightlight", done: !!R.flags.fixed },
+        { text: 'Give Alfie Roary', done: !!R.flags.roary },
+        ...(R.flags.roary && R.flags.fixed ? [] : [{ text: 'Next roar', bar: 1 - Math.max(0, a.roarT) / 20 }]),
+      ];
+    },
+    isWon(R) { return R.flags.fixed && R.flags.roary; },
+    winText: 'Alfie climbs into bed with Roary, staring at his glowing dinosaur light. "Night night, Argon," he whispers. And he\'s asleep.',
+  },
+  // -------------------------------------------------------------------------
+  {
+    title: 'Some Assembly Required',
+    brief: [
+      'It\'s Alfie\'s birthday tomorrow. His present is a <b>toy fire truck</b>, still in pieces, and the pieces are hidden all over the house.',
+      'Find the <b>body</b>, the <b>wheels</b>, the <b>ladder</b> and the <b>bell</b>, and bring them to the <b>workbench</b> in the lounge. You can carry two at a time.',
+      'Stand by the workbench to build. Building goes <i>tap tap tap</i>, and the lounge backs onto the Argon\'s room. Step away to let things go quiet.',
+      '<b>Amelia</b> is awake and wants to help. Keep her happy. And be quick: Alfie wakes up at dawn.',
+    ],
+    angle: Math.PI,
+    cap: 2,
+    parts: ['ladder', 'wheels', 'truckbody', 'bell'],
+    place: {
+      i(at) { const it = this.parts[R.flags.pi = (R.flags.pi || 0) + 1, R.flags.pi - 1]; ent({ ...at, kind: 'item', item: it, tex: TX.spr[it], h: 0.3 }); },
+      a(at) {
+        R.bench = ent({ ...at, kind: 'use', tex: TX.spr.bench0, h: 0.75, solid: true, r: 0.45,
+          prompt: () => this.parts.some(has) ? '[E] Put the parts on the workbench' : (R.flags.queue ? 'Building... (stay close)' : null),
+          use(R, e) { const n = R.inv.filter(i => ['ladder', 'wheels', 'truckbody', 'bell'].includes(i)).length; if (!n) return; R.inv = R.inv.filter(i => !['ladder', 'wheels', 'truckbody', 'bell'].includes(i)); R.flags.queue += n; Aud.pickup(); } });
+      },
+    },
+    map: [
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      'BPPPPPPPTTTTTTTTSSSSSSSSKKKKKKKKB',
+      'BP.i....T.e...e.S.m....lK.k.f..KB',
+      'BP......T.......S.......K.....iKB',
+      'BP......T..4....S.....i.K......KB',
+      'BPn....wT....n..Sf......K.....jKB',
+      'BPPPDPPPTTTTDTTTSSSSDSSSKKKKDKKKB',
+      'B#.......x.........o..x..o.....#B',
+      'B#....o.....q..x...........x...#B',
+      'BGGGGGGAGGGGWWWWWDWWWNNNNNDNNNNNB',
+      'BG.c........W.......lN.c.....y.NB',
+      'BG..........W........N.........NB',
+      'BG....z.....Wa..x....N...x.f..xNB',
+      'BG..........W......p.N.........NB',
+      'BG..........W...s....N........iNB',
+      'BGGGXXGGGXXGWWWWWWWWWNNNNNNNNNNNB',
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+    ],
+    setup(R) {
+      R.flags.left = levelTime(95); R.flags.queue = 0; R.flags.built = 0; R.flags.prog = 0; R.flags.tapT = 0;
+      const a = kid(4); a.fuss = 20; a.fussRate = 0.6;
+    },
+    update(R, dt) {
+      if (deadline(R, dt, 'Alfie woke up before his present was ready!', 'Alfie runs out shouting "IS IT MY BIRTHDAY?!"')) return;
+      const b = R.bench;
+      if (R.flags.queue > 0 && dist(P.x, P.y, b.x, b.y) < 1.8) {
+        R.flags.prog += dt / 4;
+        if ((R.flags.tapT -= dt) <= 0) { R.flags.tapT = 0.3; const [g, p] = posAudio(b.x, b.y); Aud.tap(Math.max(0.5, g), p); addNoise(4.5 * cls().noise, b.x, b.y); }
+        if (R.flags.prog >= 1) {
+          R.flags.prog = 0; R.flags.queue--; R.flags.built++;
+          b.tex = TX.spr['bench' + R.flags.built]; Aud.pickup(); toast(R.flags.built >= 4 ? 'The fire truck is finished!' : 'Click! Another piece fitted.', 2);
+        }
+      }
+    },
+    chatter(R, k) { return k.fuss > 65 ? null : pick(['Can I help? I want to help!', 'Is it a present? Who for?', "I'm a good builder."]); },
+    objectives(R) {
+      return [
+        { text: `Alfie wakes up in: ${mmss(R.flags.left)}`, done: false },
+        { text: `Pieces built (${R.flags.built}/4)`, done: R.flags.built >= 4 },
+        ...(R.flags.queue > 0 ? [{ text: 'Building', bar: R.flags.prog }] : []),
+        { text: 'Amelia', bar: kid(4).fuss / 100 },
+      ];
+    },
+    isWon(R) { return R.flags.built >= 4; },
+    winText: 'One shiny red fire truck, bell and all, sits on the workbench with a bow on top. Amelia gives it a tiny ding. You both freeze. Nothing stirs. Phew.',
+  },
+  // -------------------------------------------------------------------------
+  {
+    title: 'Sleepwalkers',
+    brief: [
+      'Uh oh. <b>Jasper</b> and <b>Clara</b> sleepwalk. And tonight, they both keep wandering towards the Argon\'s door.',
+      'If a sleepwalker reaches her door they\'ll start bumping into it. Get there first and <b>gently turn them around</b>. They\'ll go back to bed... for a while.',
+      'Their rooms are at opposite ends of the house. Baby <b>Nell</b> is grizzling in the nursery too.',
+      'Survive until sunrise.',
+    ],
+    angle: 0,
+    map: [
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      'BTTTTTTTTGGGXXGGGXXGGPPPPPPPPPB',
+      'BT.e.....G...........P.....e.PB',
+      'BT....3..G.....z.....P..5....PB',
+      'BT.......G...........P.......PB',
+      'BT......nG.c.......f.Pn......PB',
+      'BTTTTDTTTGGGGGGAGGGGGPPPPDPPPPB',
+      'B#...x...x....p...x....o.....#B',
+      'B#.....o....x........x...x...#B',
+      'BKKKKDKKKKNNNNNDNNNNWWWWWDWWWWB',
+      'BKc.....f.N.......c.W........WB',
+      'BK........Nx...7....W.....s..WB',
+      'BK.k......N.n......xW.f.....vWB',
+      'BKKKKKKKKKNNNNNNNNNNWWWWWWWWWWB',
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+    ],
+    setup(R) {
+      R.flags.left = 150;
+      for (const [id, t] of [[3, 6], [5, 16]]) { const k = kid(id); k.sleepwalk = true; k.sleepT = t; k.hx = k.x; k.hy = k.y; k.onHome = sleepAgain; }
+      const n = kid(7); n.fuss = 20; n.fussRate = 0.7;
+    },
+    update(R, dt) {
+      R.flags.left -= dt;
+      R.urgent = 0;
+      for (const id of [3, 5]) {
+        const k = kid(id);
+        if (k.storming) R.urgent = Math.max(R.urgent, 0.5);
+        if (!k.storming && !k.returning && (k.sleepT -= dt) <= 0) {
+          k.storming = true; k.knockT = 0.5; k.stepAcc = 0;
+          say(k, '...zzz...', 2); toast(`${k.def.name} is sleepwalking towards the Argon's room!`, 3);
+        }
+      }
+    },
+    chatter(R, k) { if (k.sleepwalk) return k.storming ? pick(['...mmh... zzz...', '...pancakes...', '...zzz...']) : 'Zzz...'; },
+    kidPrompt(R, k) {
+      if (k.sleepwalk) return k.storming ? `[E] Gently turn ${k.def.name} around` : `${k.def.name} is fast asleep`;
+    },
+    interactKid(R, k) {
+      if (k.sleepwalk) { if (k.storming) turnBack(k); return true; }
+    },
+    objectives(R) {
+      return [
+        { text: `Sunrise in: ${mmss(R.flags.left)}`, done: R.flags.left <= 0 },
+        { text: `Jasper: ${kid(3).storming ? 'SLEEPWALKING!' : 'asleep'}`, done: !kid(3).storming },
+        { text: `Clara: ${kid(5).storming ? 'SLEEPWALKING!' : 'asleep'}`, done: !kid(5).storming },
+        { text: 'Nell', bar: kid(7).fuss / 100 },
+      ];
+    },
+    isWon(R) { return R.flags.left <= 0; },
+    winText: 'The sky turns pink. Jasper and Clara are snoring in their beds, with no idea they went anywhere. You will need a very big coffee.',
+  },
+  // -------------------------------------------------------------------------
+  {
+    title: 'Everyone to Bed',
+    brief: [
+      'This is it. Mum and Dad are on their way home, and <b>every single kid</b> is out of bed.',
+      'Find each of them and lead them back to the <b>kids\' bedroom</b>. They\'ll follow you once you find them. Several can follow you at once.',
+      '<b>Victor</b> won\'t go to bed without a <b>snack</b> from the kitchen pantry.',
+      'Kids left waiting get cross, and cross kids storm off to the Argon\'s door. Move fast. Stay quiet. Good luck.',
+    ],
+    angle: Math.PI,
+    map: [
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      'BPPPPPPPTTTTTTTTTSSSSSSSSKKKKKKKKKB',
+      'BP......TerrerrerS.m.....K.k....jKB',
+      'BP.5....TrrrrrrrrS....2..K.......KB',
+      'BP......TrrrrrrrrS.......K.....3.KB',
+      'BPf...w.TrrrrrrrnSl.....fKc......KB',
+      'BPPPDPPPTTTTTDTTTSSSSDSSSKKKKDKKKKB',
+      'B#.....x......q..p......x.o....q.#B',
+      'B#.......o.x.......x..........x..#B',
+      'BWWWWDWWWWGGGGGAGGGGNNNNNNNDNNNNNNB',
+      'BWl.......G.c.......N.c..........NB',
+      'BW......v.G.........N............NB',
+      'BW...x....G.........N..x..n....4.NB',
+      'BW..1.....G....z....N........x...NB',
+      'BW....o...G.........N....o.......NB',
+      'BW.s......G.......f.N...6...f....NB',
+      'BW......f.G.........N...........yNB',
+      'BWWWWWWWWWGGGXXGXXGGNNNNNNNNNNNNNNB',
+      'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+    ],
+    setup(R) {
+      R.flags.left = levelTime(160); R.flags.home = 0;
+      for (const id of [1, 2, 3, 4, 5, 6]) { const k = kid(id); k.fuss = 10 + Math.random() * 30; k.fussRate = 0.45 + Math.random() * 0.3; }
+    },
+    update(R, dt) {
+      if (deadline(R, dt, 'Mum and Dad came home and everyone was still awake!', 'The front door bangs open: "WE\'RE HOOOME!"')) return;
+      for (const k of R.followers.slice()) {
+        if (R.zone[cellIdx(k.x, k.y)]) {
+          k.follow = false; k.home = true; k.solid = true; R.flags.home++;
+          R.followers.splice(R.followers.indexOf(k), 1);
+          say(k, pick(['Night night...', 'Fiiine. Night.', 'Zzz...']), 3);
+        }
+      }
+    },
+    chatter(R, k) {
+      if (k.home) return 'Zzz...';
+      if (k.follow) return pick(["I'm not even tired.", 'Okay, okay.', '*yawn*']);
+    },
+    kidPrompt(R, k) {
+      if (k.home || k.follow) return null;
+      if (k.id === 1 && !has('snack')) return `[E] Tell Victor it's bedtime`;
+      if (k.id === 1) return '[E] Give Victor a snack';
+      return `[E] Time for bed, ${k.def.name}!`;
+    },
+    interactKid(R, k) {
+      if (k.home || k.follow) return true;
+      if (k.id === 1) {
+        if (!has('snack')) { say(k, 'Not without a snack.', 2.5); return true; }
+        take('snack');
+      }
+      k.follow = true; k.solid = false; k.fussRate = 0; k.fuss = 0; k.storming = false; k.returning = false; R.followers.push(k);
+      say(k, k.id === 1 ? '*crunch* Fine.' : pick(['Okaaay...', 'Do I have to?', '*yawn* okay.']), 2.5); Aud.pickup();
+      return true;
+    },
+    objectives(R) {
+      const out = [{ text: `Mum and Dad home in: ${mmss(R.flags.left)}`, done: false }, { text: `Kids in bed (${R.flags.home}/6)`, done: R.flags.home >= 6 }];
+      for (const id of [1, 2, 3, 4, 5, 6]) { const k = kid(id); if (!k.home && !k.follow) out.push({ text: k.def.name, bar: k.fuss / 100 }); }
+      return out;
+    },
+    isWon(R) { return R.flags.home >= 6; },
+    winText: 'Six kids. Six beds. Not a peep. The car pulls into the driveway just as the last light goes out.',
   },
 ];

@@ -130,6 +130,9 @@ const Aud = (() => {
       nz(b, t + 0.35, 0.3, 'highpass', 3500, 1, 0.5);
     },
     crunch(g = 1, p = 0) { if (!ok()) return; const t = now(), b = bus(g, p); for (let i = 0; i < 4; i++) nz(b, t + i * 0.03, 0.03, 'highpass', 3000, 1, 0.3); },
+    tap(g = 1, p = 0) { if (!ok()) return; const t = now(), b = bus(g, p); osc(b, t, 0.05, 'square', 420 + Math.random() * 120, 180, 0.25); nz(b, t, 0.04, 'bandpass', 1800, 2, 0.4); },
+    clink(g = 1, p = 0) { if (!ok()) return; const t = now(), b = bus(g, p); for (let i = 0; i < 3; i++) osc(b, t + i * 0.06, 0.15, 'sine', 2500 + Math.random() * 1500, null, 0.15); },
+    roar(pitch = 1, g = 1, p = 0) { if (!ok()) return; const t = now(), b = bus(g, p); const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1; f.connect(b); osc(f, t, 0.7, 'sawtooth', 380 * pitch, 220 * pitch, 0.6, 0.05); nz(b, t, 0.6, 'bandpass', 1200, 1, 0.25, 0.05); },
     bang(g = 1, p = 0) { if (!ok()) return; const t = now(), b = bus(g, p); nz(b, t, 0.4, 'lowpass', 300, 1, 0.9); osc(b, t, 0.3, 'sine', 90, 40, 0.6); },
     scuttle(g = 1, p = 0) { if (!ok()) return; nz(bus(g, p), now(), 0.05, 'lowpass', 450, 1, 0.6); },
     scare() {
